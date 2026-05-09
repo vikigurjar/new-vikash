@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OptiCloud ERP Pro - Live</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+</head>
+<body class="bg-gray-100 h-screen flex flex-col">
+
+    <!-- Header -->
+    <header class="bg-slate-900 text-white p-4 flex justify-between items-center shadow-lg">
+        <div class="text-xl font-bold text-blue-400"><i class="fa-solid fa-glasses mr-2"></i>OptiCloud ERP</div>
+        <div id="status" class="text-xs bg-green-500 px-2 py-1 rounded">Live & Connected</div>
+    </header>
+
+    <div class="flex flex-1 overflow-hidden">
+        <!-- Sidebar Menu -->
+        <nav class="w-64 bg-slate-800 text-gray-300 p-4 space-y-2 no-print overflow-y-auto">
+            <button onclick="showTab('dashboard')" class="w-full text-left p-3 hover:bg-slate-700 rounded transition"><i class="fa-solid fa-chart-pie mr-2"></i> Dashboard</button>
+            <button onclick="showTab('billing')" class="w-full text-left p-3 hover:bg-slate-700 rounded transition"><i class="fa-solid fa-file-invoice-dollar mr-2"></i> Sale Order (GST)</button>
+            <button onclick="showTab('prescription')" class="w-full text-left p-3 hover:bg-slate-700 rounded transition"><i class="fa-solid fa-eye mr-2"></i> Adv. Prescription</button>
+            <button onclick="showTab('inventory')" class="w-full text-left p-3 hover:bg-slate-700 rounded transition"><i class="fa-solid fa-barcode mr-2"></i> Inventory & SKU</button>
+            <button onclick="showTab('suppliers')" class="w-full text-left p-3 hover:bg-slate-700 rounded transition"><i class="fa-solid fa-truck mr-2"></i> Suppliers & Purchase</button>
+        </nav>
+
+        <!-- Main Content Area -->
+        <main class="flex-1 p-6 overflow-y-auto">
+            
+            <!-- Dashboard Tab -->
+            <section id="tab-dashboard" class="tab-content">
+                <h2 class="text-2xl font-bold mb-6">Analytical Dashboard</h2>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div class="bg-white p-6 rounded-xl shadow border-t-4 border-blue-500">
+                        <h3 class="text-gray-500 text-sm">TODAY'S SALE</h3>
+                        <p class="text-3xl font-bold mt-2">₹0.00</p>
+                    </div>
+                    <div class="bg-white p-6 rounded-xl shadow border-t-4 border-green-500">
+                        <h3 class="text-gray-500 text-sm">TOTAL VISITOR COUNT</h3>
+                        <p class="text-3xl font-bold mt-2">0</p>
+                    </div>
+                    <div class="bg-white p-6 rounded-xl shadow border-t-4 border-orange-500">
+                        <h3 class="text-gray-500 text-sm">LOW STOCK ITEMS</h3>
+                        <p class="text-3xl font-bold mt-2 text-red-500">0</p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Billing Tab -->
+            <section id="tab-billing" class="tab-content hidden">
+                <div class="bg-white p-6 rounded-xl shadow-lg border border-gray-200">
+                    <h2 class="text-xl font-bold mb-4 flex justify-between">
+                        <span>New Sale Order</span>
+                        <span class="text-sm font-normal text-gray-400 italic">100% GST Compliant</span>
+                    </h2>
+                    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+                        <input type="text" id="cust_name" placeholder="Customer Name" class="border p-2 rounded">
+                        <input type="text" id="cust_phone" placeholder="Phone" class="border p-2 rounded">
+                        <input type="text" id="cust_category" placeholder="Category (e.g. Member)" class="border p-2 rounded">
+                        <input type="date" id="bill_date" class="border p-2 rounded">
+                    </div>
+                    <table class="w-full mb-4 border">
+                        <thead class="bg-gray-100">
+                            <tr><th class="p-2 border text-left">SKU / Product</th><th class="p-2 border w-24">Price</th><th class="p-2 border w-24">GST %</th><th class="p-2 border w-24 text-right">Total</th></tr>
+                        </thead>
+                        <tbody id="bill_rows">
+                            <tr>
+                                <td class="p-2 border"><input type="text" placeholder="Scan Barcode" class="w-full outline-none"></td>
+                                <td class="p-2 border"><input type="number" value="0" class="w-full text-right outline-none"></td>
+                                <td class="p-2 border"><select class="w-full"><option>12%</option><option selected>18%</option></select></td>
+                                <td class="p-2 border text-right font-bold">₹0</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                    <button onclick="saveAndPrintBill()" class="bg-blue-600 text-white px-8 py-3 rounded-lg font-bold shadow hover:bg-blue-700">Save & Generate QR Bill</button>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <script>
+        // Supabase Configuration
+        const SUPABASE_URL = 'https://tzzwyiatkdojeavljmfa.supabase.co';
+        const SUPABASE_KEY = 'sb_publishable_C3GHQTwvuEG2t20024VDVA_wVUKAyQ2'; // <-- YAHAN KEY PASTE KAREIN
+        const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+        // Navigation Logic
+        function showTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(tab => tab.classList.add('hidden'));
+            document.getElementById('tab-' + tabId).classList.remove('hidden');
+        }
+
+        // Feature: Save Bill to Supabase
+        async function saveAndPrintBill() {
+            const name = document.getElementById('cust_name').value;
+            if(!name) return alert("Please enter Customer Name");
+
+            const { data, error } = await supabaseClient
+                .from('customers')
+                .insert([{ name: name, phone: document.getElementById('cust_phone').value }]);
+
+            if(error) {
+                console.error(error);
+                alert("Database Error: " + error.message);
+            } else {
+                alert("Data saved successfully to Supabase!");
+                window.print();
+            }
+        }
+
+        // Set Default Date
+        document.getElementById('bill_date').valueAsDate = new Date();
+    </script>
+</body>
+</html>
